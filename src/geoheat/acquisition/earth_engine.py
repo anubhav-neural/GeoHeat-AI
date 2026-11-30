@@ -1,7 +1,7 @@
 """Initialize Earth Engine with Google-managed credentials."""
 
 import os
-from typing import Protocol
+from typing import Any, Protocol
 
 from geoheat.errors import EarthEngineError
 
@@ -23,11 +23,7 @@ def initialize(
     if not project_id:
         raise EarthEngineError("Set GEOHEAT_EE_PROJECT or provide an Earth Engine Cloud project")
     if client is None:
-        try:
-            import ee
-        except ImportError:
-            raise EarthEngineError("Install the optional earthengine extra") from None
-        client = ee
+        client = sdk()
     try:
         if authenticate:
             client.Authenticate()
@@ -36,3 +32,12 @@ def initialize(
         raise EarthEngineError(
             "Earth Engine initialization failed. Verify Google credentials and project access."
         ) from None
+
+
+def sdk() -> Any:
+    """Import the optional Earth Engine SDK only when it is used."""
+    try:
+        import ee
+    except ImportError:
+        raise EarthEngineError("Install the optional earthengine extra") from None
+    return ee

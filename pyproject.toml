@@ -42,7 +42,7 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src/geoheat"]
+files = ["src/geoheat", "scripts"]
 
 [[tool.mypy.overrides]]
 module = ["ee", "geopandas", "rasterio.*", "sklearn.*"]

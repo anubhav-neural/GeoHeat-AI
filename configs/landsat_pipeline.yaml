@@ -1,0 +1,9 @@
+scene_cloud_lt: 30
+primary_min_observations: 3
+sensitivity_min_observations: 2
+grid_origin_easting_m: 0
+grid_origin_northing_m: 0
+comparison_region:
+  longitude: 77.5946
+  latitude: 12.9716
+  radius_m: 20000

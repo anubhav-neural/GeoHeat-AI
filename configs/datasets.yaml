@@ -3,12 +3,13 @@ landsat8:
   source_url: https://developers.google.com/earth-engine/datasets/catalog/LANDSAT_LC08_C02_T1_L2
   available_from: "2013-03-18"
   resolution_m: {reflectance: 30, thermal_native: 100, thermal_grid: 30}
-  bands: [SR_B4, SR_B5, SR_B6, ST_B10, QA_PIXEL, QA_RADSAT]
+  bands: [SR_B4, SR_B5, SR_B6, ST_B10, ST_QA, QA_PIXEL, QA_RADSAT]
   scaling:
     SR_B4: {factor: 0.0000275, offset: -0.2, units: reflectance}
     SR_B5: {factor: 0.0000275, offset: -0.2, units: reflectance}
     SR_B6: {factor: 0.0000275, offset: -0.2, units: reflectance}
     ST_B10: {factor: 0.00341802, offset: 149.0, units: K}
+    ST_QA: {factor: 0.01, offset: 0.0, units: K}
   purpose: Primary consistent historical surface temperature and reflectance
   limitations: Use L2SP scenes for ST_B10. Cloud and emissivity gaps affect coverage.
 landsat9:

@@ -1,13 +1,13 @@
 """Initialize Earth Engine with Google-managed credentials."""
 
 import os
-from typing import Protocol
+from typing import Protocol, cast
 
 from geoheat.errors import EarthEngineError
 
 
 class EarthEngineClient(Protocol):
-    def Authenticate(self) -> None: ...  # noqa: N802
+    def Authenticate(self) -> bool | None: ...  # noqa: N802
 
     def Initialize(self, *, project: str) -> None: ...  # noqa: N802
 
@@ -27,7 +27,7 @@ def initialize(
             import ee
         except ImportError:
             raise EarthEngineError("Install the optional earthengine extra") from None
-        client = ee
+        client = cast(EarthEngineClient, ee)
     try:
         if authenticate:
             client.Authenticate()

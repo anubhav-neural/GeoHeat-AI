@@ -39,3 +39,4 @@ Install the optional integration with `python -m pip install -e '.[earthengine]'
 - [Roadmap and open decisions](docs/ROADMAP.md)
 - [Research questions](research/RESEARCH_QUESTIONS.md)
 - [Experiment protocol](research/EXPERIMENT_PROTOCOL.md)
+- [Preliminary Landsat 8 audit and experimental CSVs](reports/preliminary_audit/README.md)

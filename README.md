@@ -1,29 +1,42 @@
 # GeoHeat-AI
 
-## Urban Heat Island Mapping and Intelligent Heat Mitigation
+GeoHeat-AI is an explainable machine learning and spatial optimization framework for studying urban heat islands and evaluating heat mitigation scenarios. Phase 1 establishes the research configuration, dataset registry, validation tools, and experiment records.
 
-A research-grade geospatial AI framework combining satellite remote sensing, machine learning, spatial statistics, explainable AI and mathematical optimization.
+The default study covers Bengaluru, India, for March 1 through May 31 of each year from 2016 to 2026. Analysis uses a 100 m grid in EPSG:32643. The 30 m visualization grid is for display. Landsat thermal observations have approximately 100 m native support and represent land surface temperature. Near-surface air temperature enters the study as a separate meteorological variable.
 
-### Study Configuration
+## Quick start
 
-- Study area: Bengaluru, India
-- Study period: 2016–2026
-- Seasonal window: March–May
-- Analytical resolution: 100 meters
+Use Python 3.12. From the repository root, create and activate a virtual environment.
 
-### Primary Datasets
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+make install
+make check
+geoheat smoke --code-revision "$(git rev-parse HEAD)"
+```
 
-- Landsat 8/9 Collection 2 Level 2
-- Sentinel-2
-- Dynamic World V1
-- ERA5-Land
-- GHSL Population
-- Bengaluru Ward Boundaries
+Run from the repository root. The smoke command checks synthetic raster I/O, vector reprojection, and regression. It writes a labeled JSON run record to `runs/`. Set `--config-dir` before the subcommand to use a different configuration directory.
 
-### Technology Stack
+```bash
+docker compose build
+docker compose run --rm geoheat
+```
 
-Python, Google Earth Engine, Rasterio, GeoPandas, Scikit-learn, XGBoost, SHAP, Streamlit and Docker.
+Use Docker with BuildKit and Compose v2. The default command validates the configuration. For builds behind a TLS proxy, see the [trusted CA setup](docs/REPRODUCIBILITY.md#container-builds-behind-a-managed-tls-proxy).
 
-### Project Status
+## Earth Engine
 
-Under active development.
+Install the optional integration with `python -m pip install -e '.[earthengine]'`. Set `GEOHEAT_EE_PROJECT` to a registered Google Cloud project with the Earth Engine API enabled. Use `geoheat ee-init` to verify existing Google credentials, or `geoheat ee-init --authenticate` to start Google's authentication flow. Keep local credentials and datasets outside version control.
+
+## Research documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Dataset registry and source notes](docs/DATASETS.md)
+- [Methodology](docs/METHODOLOGY.md)
+- [Reproducibility](docs/REPRODUCIBILITY.md)
+- [Scientific limitations](docs/SCIENTIFIC_LIMITATIONS.md)
+- [Roadmap and open decisions](docs/ROADMAP.md)
+- [Research questions](research/RESEARCH_QUESTIONS.md)
+- [Experiment protocol](research/EXPERIMENT_PROTOCOL.md)
+- [Preliminary Landsat 8 audit and experimental CSVs](reports/preliminary_audit/README.md)

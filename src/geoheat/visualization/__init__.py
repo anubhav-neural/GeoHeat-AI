@@ -1,0 +1,1 @@
+"""Maps and research figures."""

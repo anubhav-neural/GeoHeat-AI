@@ -1,0 +1,1 @@
+features: [ndvi, ndbi, land_cover, air_temperature, population_count]

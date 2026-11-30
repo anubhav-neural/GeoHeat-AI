@@ -1,0 +1,4 @@
+services:
+  geoheat:
+    build: .
+    command: ["validate-config"]

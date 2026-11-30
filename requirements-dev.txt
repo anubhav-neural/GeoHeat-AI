@@ -1,0 +1,2 @@
+# Installs the package in editable mode and includes test and quality tools.
+-e .[dev]

@@ -39,4 +39,9 @@ Install the optional integration with `python -m pip install -e '.[earthengine]'
 - [Roadmap and open decisions](docs/ROADMAP.md)
 - [Research questions](research/RESEARCH_QUESTIONS.md)
 - [Experiment protocol](research/EXPERIMENT_PROTOCOL.md)
-- [Preliminary Landsat 8 audit and experimental CSVs](reports/preliminary_audit/README.md)
+
+## Phase 2 Landsat pipeline
+
+For preliminary evidence, boundary verification, scientific safeguards and Colab execution, see the [Phase 2 guide](docs/PHASE_2.md) and the [Landsat notebook](notebooks/01_real_data_acquisition.ipynb).
+
+[Preliminary Landsat 8 audit](reports/preliminary_audit/README.md)

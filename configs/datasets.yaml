@@ -1,0 +1,91 @@
+landsat8:
+  dataset_id: LANDSAT/LC08/C02/T1_L2
+  source_url: https://developers.google.com/earth-engine/datasets/catalog/LANDSAT_LC08_C02_T1_L2
+  available_from: "2013-03-18"
+  resolution_m: {reflectance: 30, thermal_native: 100, thermal_grid: 30}
+  bands: [SR_B4, SR_B5, SR_B6, ST_B10, QA_PIXEL, QA_RADSAT]
+  scaling:
+    SR_B4: {factor: 0.0000275, offset: -0.2, units: reflectance}
+    SR_B5: {factor: 0.0000275, offset: -0.2, units: reflectance}
+    SR_B6: {factor: 0.0000275, offset: -0.2, units: reflectance}
+    ST_B10: {factor: 0.00341802, offset: 149.0, units: K}
+  purpose: Primary consistent historical surface temperature and reflectance
+  limitations: Use L2SP scenes for ST_B10. Cloud and emissivity gaps affect coverage.
+landsat9:
+  dataset_id: LANDSAT/LC09/C02/T1_L2
+  source_url: https://developers.google.com/earth-engine/datasets/catalog/LANDSAT_LC09_C02_T1_L2
+  available_from: "2021-10-31"
+  resolution_m: {reflectance: 30, thermal_native: 100, thermal_grid: 30}
+  bands: [SR_B4, SR_B5, SR_B6, ST_B10, QA_PIXEL, QA_RADSAT]
+  scaling:
+    SR_B4: {factor: 0.0000275, offset: -0.2, units: reflectance}
+    SR_B5: {factor: 0.0000275, offset: -0.2, units: reflectance}
+    SR_B6: {factor: 0.0000275, offset: -0.2, units: reflectance}
+    ST_B10: {factor: 0.00341802, offset: 149.0, units: K}
+  purpose: Supplementary recent temperature and reflectance
+  limitations: Use L2SP scenes for ST_B10. Check cross-sensor comparability.
+dynamic_world:
+  dataset_id: GOOGLE/DYNAMICWORLD/V1
+  source_url: https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_DYNAMICWORLD_V1
+  available_from: "2015-06-27"
+  resolution_m: {classification: 10}
+  bands: [label]
+  scaling: {}
+  purpose: Recent and historical land cover context where scenes are available
+  limitations: Labels are predictions and confidence varies by scene and class.
+sentinel2:
+  dataset_id: COPERNICUS/S2_SR_HARMONIZED
+  source_url: https://developers.google.com/earth-engine/datasets/catalog/COPERNICUS_S2_SR_HARMONIZED
+  available_from: "2017-03-28"
+  resolution_m: {B4: 10, B8: 10, B11: 20, SCL: 20}
+  bands: [B4, B8, B11, SCL]
+  scaling:
+    B4: {factor: 0.0001, offset: 0.0, units: reflectance}
+    B8: {factor: 0.0001, offset: 0.0, units: reflectance}
+    B11: {factor: 0.0001, offset: 0.0, units: reflectance}
+  purpose: Supplementary recent spectral features
+  limitations: No 2016 observations. Early Level-2A coverage is geographically incomplete.
+era5_land:
+  dataset_id: ECMWF/ERA5_LAND/HOURLY
+  source_url: https://developers.google.com/earth-engine/datasets/catalog/ECMWF_ERA5_LAND_HOURLY
+  available_from: "1950-01-01"
+  resolution_m: {catalog_grid: 11132}
+  bands: [temperature_2m]
+  scaling:
+    temperature_2m: {factor: 1.0, offset: 0.0, units: K}
+  purpose: Hourly meteorological context
+  limitations: Coarse reanalysis. Two-meter air temperature is distinct from surface temperature.
+ghsl_population:
+  dataset_id: JRC/GHSL/P2023A/GHS_POP
+  source_url: https://developers.google.com/earth-engine/datasets/catalog/JRC_GHSL_P2023A_GHS_POP
+  available_from: "1975-01-01"
+  resolution_m: {population: 100}
+  bands: [population_count]
+  scaling:
+    population_count: {factor: 1.0, offset: 0.0, units: people_per_cell}
+  epochs: [1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2025, 2030]
+  projected_epochs: [2025, 2030]
+  purpose: Gridded residential population exposure
+  limitations: Historical grids are modeled estimates from census inputs. Later epochs are projections.
+modis:
+  dataset_id: MODIS/061/MOD11A2
+  source_url: https://developers.google.com/earth-engine/datasets/catalog/MODIS_061_MOD11A2
+  available_from: "2000-02-18"
+  resolution_m: {thermal: 1000}
+  bands: [LST_Day_1km, LST_Night_1km, QC_Day, QC_Night]
+  scaling:
+    LST_Day_1km: {factor: 0.02, offset: 0.0, units: K}
+    LST_Night_1km: {factor: 0.02, offset: 0.0, units: K}
+  purpose: Optional daytime and nighttime context
+  limitations: Eight-day composites on a coarse grid.
+  optional: true
+ward_boundaries:
+  dataset_id: null
+  source_url: null
+  available_from: null
+  resolution_m: {}
+  bands: []
+  scaling: {}
+  purpose: Historical ward geometry and reporting units
+  limitations: Select authoritative releases and verify provenance, dates and licensing before use.
+  status: pending_source

@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "geoheat-ai"
+version = "0.1.0"
+description = "Reproducible geospatial research infrastructure for urban heat analysis"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "geopandas>=1.2,<2",
+    "numpy>=2,<3",
+    "pydantic>=2.10,<3",
+    "pyproj>=3.7,<4",
+    "PyYAML>=6,<7",
+    "rasterio>=1.5,<2",
+    "scikit-learn>=1.9,<2",
+]
+
+[project.optional-dependencies]
+earthengine = ["earthengine-api>=1,<2"]
+dev = ["mypy>=1.15,<3", "pytest>=8,<10", "pytest-cov>=7,<8", "ruff>=0.11,<1", "types-PyYAML>=6,<7"]
+
+[project.scripts]
+geoheat = "geoheat.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers --strict-config"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src/geoheat"]
+
+[[tool.mypy.overrides]]
+module = ["ee", "geopandas", "rasterio.*", "sklearn.*"]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+patch = ["subprocess"]

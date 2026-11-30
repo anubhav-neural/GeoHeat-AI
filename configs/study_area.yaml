@@ -1,0 +1,9 @@
+city: Bengaluru
+country: India
+start_year: 2016
+end_year: 2026
+season_start: "03-01"
+season_end: "05-31"
+analytical_resolution_m: 100
+visualization_resolution_m: 30
+crs: EPSG:32643

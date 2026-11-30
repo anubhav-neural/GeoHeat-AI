@@ -1,0 +1,6 @@
+target_variable: land_surface_temperature
+primary_sensor: landsat8
+thermal_native_resolution_m: 100
+thermal_delivery_grid_m: 30
+mask_landsat_qa_pixel_bits: [0, 1, 2, 3, 4, 5]
+temporal_alignment_days: 8

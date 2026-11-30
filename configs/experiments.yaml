@@ -1,0 +1,2 @@
+seeds: [42, 123, 2026]
+split: spatial_temporal_holdout

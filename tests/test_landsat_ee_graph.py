@@ -9,6 +9,7 @@ from geoheat.acquisition.landsat_ee import (
     annual_product,
     common_valid_image,
     export_image,
+    split_exports,
     start_drive_export,
 )
 from geoheat.acquisition.supporting import availability
@@ -35,6 +36,12 @@ def test_earth_engine_graph_and_export(
         assert "GOOGLE/DYNAMICWORLD/V1" in availability(settings, region, 2020).serialize()
         export = export_image(products[0], options, common, region)
         assert "lst_k_common" in export.serialize()
+        assert set(split_exports(export)) == {"lst", "count", "uncertainty", "quality"}
+        assert "lst_c" in split_exports(export)["lst"][0].serialize()
+        assert (
+            "MODIS/061/MOD11A2"
+            in availability(settings, region, 2020, include_modis=True).serialize()
+        )
         seen = {}
 
         class Task:

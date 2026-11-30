@@ -10,7 +10,9 @@ from geoheat.acquisition.boundaries import (
     PACKAGE,
     VINTAGE,
     catalog_metadata,
+    comparison_geometry,
     download_resource,
+    topology,
     validate_boundaries,
 )
 from geoheat.errors import ScientificValidationError
@@ -61,6 +63,17 @@ def main() -> None:
         source_path = args.output_dir / filename
         source_url = download_resource(metadata, args.resource_id, source_path)
         wards = validate_boundaries(source_path, args.ward_id, args.expected_count)
+        assessment = topology(wards)
+        if assessment["duplicate_geometry_pairs"]:
+            raise ScientificValidationError("Boundary source contains duplicate ward geometries")
+        city = {
+            "type": "Feature",
+            "properties": {"vintage": VINTAGE},
+            "geometry": comparison_geometry(wards),
+        }
+        (args.output_dir / "city-boundary.geojson").write_text(
+            json.dumps(city, allow_nan=False) + "\n", encoding="utf-8"
+        )
         validated = args.output_dir / "validated-wards.geojson"
         wards[[args.ward_id, wards.geometry.name]].to_crs(4326).to_file(validated, driver="GeoJSON")
         record = DatasetProvenance.from_file(
@@ -89,10 +102,19 @@ def main() -> None:
             "resource_id": args.resource_id,
             "ward_id": args.ward_id,
             "feature_count": len(wards),
+            "topology": assessment,
             "source_crs": wards.crs.to_string(),
             "validated_crs": "EPSG:4326",
             "source_provenance": record.model_dump(mode="json"),
             "validated_provenance": canonical.model_dump(mode="json"),
+            "city_provenance": DatasetProvenance.from_file(
+                args.output_dir / "city-boundary.geojson",
+                dataset_id=PACKAGE,
+                dataset_version=str(VINTAGE),
+                data_kind="real",
+                source=validated.name,
+                recorded_at=datetime.now(UTC),
+            ).model_dump(mode="json"),
         }
         (args.output_dir / "manifest.json").write_text(
             json.dumps(manifest, indent=2) + "\n", encoding="utf-8"

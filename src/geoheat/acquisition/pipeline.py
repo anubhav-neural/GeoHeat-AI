@@ -1,6 +1,7 @@
 """Run the Phase 2 Landsat audit and optionally submit annual GeoTIFF exports."""
 
 import argparse
+import csv
 import json
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -17,12 +18,17 @@ from geoheat.acquisition.boundaries import (
 from geoheat.acquisition.earth_engine import initialize, sdk
 from geoheat.acquisition.landsat import LANDSAT8, Grid, LandsatOptions, load_options
 from geoheat.acquisition.landsat_ee import (
+    COUNT,
     NODATA,
+    PRODUCT_BANDS,
     annual_product,
     common_valid_image,
     export_image,
+    split_exports,
     start_drive_export,
 )
+from geoheat.acquisition.raster_export import region_extent
+from geoheat.acquisition.requests import read_earth_engine
 from geoheat.acquisition.supporting import availability
 from geoheat.config import load_settings
 from geoheat.errors import GeoHeatError, ScientificValidationError
@@ -87,6 +93,11 @@ def summarize_audit(audit: dict[str, Any]) -> dict[str, Any]:
             for name, value in counts.items()
             if name != "pixels_total"
         },
+        "primary_mean_lst_c": (
+            audit["primary_area_means_k"]["lst_k"] - 273.15
+            if audit.get("primary_area_means_k", {}).get("lst_k") is not None
+            else None
+        ),
         "acquisition_timing": {
             "earliest_season_day": min(days, default=None),
             "median_season_day": median(days) if days else None,
@@ -106,6 +117,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     scope.add_argument("--preliminary-circle", action="store_true")
     scope.add_argument("--boundary-manifest", type=Path)
     parser.add_argument("--drive-folder", help="Submit one Drive export per year when provided")
+    parser.add_argument("--year", action="append", type=int, help="Repeat for selected years")
+    parser.add_argument("--split-exports", action="store_true")
+    parser.add_argument("--include-modis", action="store_true")
     args = parser.parse_args(argv)
     try:
         settings = load_settings(args.config_dir)
@@ -114,28 +128,97 @@ def main(argv: Sequence[str] | None = None) -> None:
         if args.output_dir.exists():
             raise ScientificValidationError("Choose a new output directory for this run")
         initialize(args.project, authenticate=args.authenticate)
+        sdk().data.setDeadline(60_000)
+        sdk().data.setMaxRetries(0)
         region, region_info = _region(options, args.boundary_manifest)
+        years = (
+            sorted(set(args.year))
+            if args.year
+            else list(range(settings.study_area.start_year, settings.study_area.end_year + 1))
+        )
+        if any(
+            not settings.study_area.start_year <= year <= settings.study_area.end_year
+            for year in years
+        ):
+            raise ScientificValidationError("Requested year is outside the study period")
+        geometry = read_earth_engine(region.getInfo, "study region")
+        extent = region_extent(geometry, grid)
+        rectangle = sdk().Geometry.Rectangle(extent.bounds, proj=grid.crs, geodesic=False)
         args.output_dir.mkdir(parents=True)
-        years = range(settings.study_area.start_year, settings.study_area.end_year + 1)
+        _write(
+            args.output_dir / "study-boundary.geojson",
+            {
+                "type": "Feature",
+                "properties": region_info,
+                "geometry": {key: geometry[key] for key in ("type", "coordinates")},
+            },
+        )
+        annual_rows: list[dict[str, Any]] = []
+        availability_rows: list[dict[str, Any]] = []
+        scene_rows: list[dict[str, Any]] = []
         products = [annual_product(settings, options, region, grid, year) for year in years]
         medians = []
         for product in products:
             print(f"Auditing {product.year}", flush=True)
-            annual = summarize_audit(product.audit.getInfo())
+            selected_count = read_earth_engine(
+                product.scenes.limit(21).size().getInfo, f"{product.year} scene count"
+            )
+            if selected_count > 20:
+                raise ScientificValidationError(
+                    f"{product.year} has more than 20 selected scenes. Narrow the study region."
+                )
+            annual = summarize_audit(read_earth_engine(product.audit.getInfo, f"{product.year} QA"))
+            annual_rows.append(
+                {
+                    "year": product.year,
+                    "selected_scene_count": annual["selected_scene_count"],
+                    **annual["coverage_counts"],
+                    **annual["acquisition_timing"],
+                    "primary_mean_lst_c": annual["primary_mean_lst_c"],
+                    "mean_st_qa_k": annual.get("primary_area_means_k", {}).get("st_qa_k"),
+                }
+            )
+            availability_rows.append(
+                {
+                    "year": product.year,
+                    "eligible_l2sp_scenes": annual.get("eligible_l2sp_scenes"),
+                    **{f"cloud_lt_{n}": annual.get(f"cloud_lt_{n}") for n in (5, 10, 20, 30)},
+                }
+            )
+            scene_rows.extend({"year": product.year, **scene} for scene in annual["scenes"])
             medians.append(annual["acquisition_timing"]["median_season_day"])
-            supporting = availability(settings, region, product.year).getInfo()
+            support_graph = availability(
+                settings, region, product.year, include_modis=args.include_modis
+            )
+            supporting = read_earth_engine(support_graph.getInfo, f"{product.year} support audit")
             _write(
                 args.output_dir / f"{product.year}.json",
                 {"landsat8": annual, "supporting": supporting},
             )
+        _csv(args.output_dir / "annual_quality.csv", annual_rows)
+        _csv(args.output_dir / "annual_availability.csv", availability_rows)
+        _csv(
+            args.output_dir / "scene_manifest.csv",
+            scene_rows,
+            empty_fields=[
+                "year",
+                "product_id",
+                "acquired_utc",
+                "cloud_cover_pct",
+                "season_day",
+                "valid_pixels",
+                "local_valid_pct",
+            ],
+        )
         common = common_valid_image(products, options.primary_min_observations, region)
-        common_stats = common.reduceRegion(
+        common_graph = common.reduceRegion(
             reducer=sdk().Reducer.sum().unweighted(),
             geometry=region,
             crs=grid.crs,
             crsTransform=grid.transform,
             maxPixels=20_000_000,
-        ).getInfo()
+        )
+        common_stats = read_earth_engine(common_graph.getInfo, "common-valid grid")
         valid_medians = [day for day in medians if day is not None]
         observed_at = datetime.now(UTC)
         records = [
@@ -155,11 +238,33 @@ def main(argv: Sequence[str] | None = None) -> None:
         manifest = {
             **region_info,
             "dataset": LANDSAT8,
+            "dataset_registry": {
+                name: entry.model_dump(mode="json") for name, entry in settings.datasets.items()
+            },
             "data_kind": "real",
             "code_revision": args.code_revision,
             "recorded_at": observed_at.isoformat(),
             "grid": {"crs": grid.crs, "transform": grid.transform, "resampling": "nearest"},
             "nodata": NODATA,
+            "extent": {"bounds": extent.bounds, "width": extent.width, "height": extent.height},
+            "years": years,
+            "run_id": args.output_dir.name,
+            "report_provenance": [
+                DatasetProvenance.from_file(
+                    args.output_dir / name,
+                    dataset_id=LANDSAT8,
+                    dataset_version="Phase 2",
+                    data_kind="real",
+                    source=name,
+                    recorded_at=observed_at,
+                ).model_dump(mode="json")
+                for name in (
+                    "annual_quality.csv",
+                    "annual_availability.csv",
+                    "scene_manifest.csv",
+                    "study-boundary.geojson",
+                )
+            ],
             "options": options.model_dump(mode="json"),
             "study": settings.study_area.model_dump(),
             "annual_audits": records,
@@ -174,13 +279,51 @@ def main(argv: Sequence[str] | None = None) -> None:
         if args.drive_folder:
             for product in products:
                 image = export_image(product, options, common, region)
-                task = start_drive_export(image, product.year, region, grid, args.drive_folder)
-                manifest["exports"].append(
-                    {"year": product.year, "task_id": task.id, "status": "submitted"}
+                layers = (
+                    split_exports(image)
+                    if args.split_exports
+                    else {
+                        "stack": (
+                            image,
+                            [
+                                *PRODUCT_BANDS,
+                                "lst_k_sensitivity",
+                                "lst_k_common",
+                                COUNT,
+                                "common_valid_primary",
+                            ],
+                        )
+                    }
                 )
-                _write(manifest_path, manifest)
+                for layer, (layer_image, bands) in layers.items():
+                    suffix = None if layer == "stack" else layer
+                    task = start_drive_export(
+                        layer_image, product.year, rectangle, grid, args.drive_folder, layer=suffix
+                    )
+                    file = f"geoheat_landsat8_{product.year}"
+                    if suffix:
+                        file += f"_{suffix}"
+                    manifest["exports"].append(
+                        {
+                            "year": product.year,
+                            "layer": layer,
+                            "bands": bands,
+                            "filename": file + ".tif",
+                            "task_id": task.id,
+                            "status": "submitted",
+                        }
+                    )
+                    _write(manifest_path, manifest)
     except (OSError, ValueError, KeyError, TypeError, GeoHeatError) as error:
         parser.exit(1, f"{error}\n")
+
+
+def _csv(path: Path, rows: list[dict[str, Any]], *, empty_fields: list[str] | None = None) -> None:
+    fields = list(rows[0]) if rows else empty_fields or []
+    with path.open("x", encoding="utf-8", newline="") as output:
+        writer = csv.DictWriter(output, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def _write(path: Path, record: dict[str, Any]) -> None:

@@ -45,7 +45,7 @@ strict = true
 files = ["src/geoheat", "scripts"]
 
 [[tool.mypy.overrides]]
-module = ["ee", "geopandas", "rasterio.*", "sklearn.*"]
+module = ["ee", "geopandas", "rasterio.*", "sklearn.*", "folium"]
 ignore_missing_imports = true
 
 [tool.coverage.run]

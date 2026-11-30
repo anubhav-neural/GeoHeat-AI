@@ -89,3 +89,35 @@ def validate_boundaries(path: Path, ward_id: str, expected_count: int) -> Any:
 def comparison_geometry(wards: Any) -> dict[str, Any]:
     """Union the validated vintage into one fixed analysis footprint."""
     return dict(wards.to_crs(4326).geometry.union_all().__geo_interface__)
+
+
+def topology(wards: Any) -> dict[str, int | float]:
+    """Measure overlap and enclosed voids in a metric CRS."""
+    metric = wards.to_crs("EPSG:32643").geometry.reset_index(drop=True)
+    union = metric.union_all()
+    parts = [union] if union.geom_type == "Polygon" else list(union.geoms)
+    # Each interior ring encloses a void, which may be intentional.
+    enclosed = sum(abs(float(ring_area(ring.coords))) for part in parts for ring in part.interiors)
+    pairs = metric.sindex.query(metric, predicate="intersects")
+    duplicate_count = 0
+    for first, second in zip(*pairs, strict=True):
+        if first < second and metric.iloc[first].equals(metric.iloc[second]):
+            duplicate_count += 1
+    return {
+        "duplicate_geometry_pairs": duplicate_count,
+        "overlap_area_with_multiplicity_m2": max(0.0, float(metric.area.sum() - union.area)),
+        "enclosed_void_area_m2": enclosed,
+        "city_union_area_m2": float(union.area),
+        "disconnected_parts": len(parts),
+    }
+
+
+def ring_area(coordinates: Any) -> float:
+    points = list(coordinates)
+    return (
+        sum(
+            float(first[0] * second[1] - second[0] * first[1])
+            for first, second in zip(points, points[1:], strict=False)
+        )
+        / 2
+    )

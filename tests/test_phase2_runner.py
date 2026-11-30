@@ -22,18 +22,40 @@ def test_mock_runner_records_real_mode_metadata(
             "coverage_counts": {"pixels_total": 10, "pixels_at_least_one": 9},
             "scenes": [{"valid_pixels": 9, "season_day": 4}],
         }
-        return SimpleNamespace(year=year, audit=SimpleNamespace(getInfo=lambda: result))
+        count = SimpleNamespace(size=lambda: SimpleNamespace(getInfo=lambda: 1))
+        return SimpleNamespace(
+            year=year,
+            audit=SimpleNamespace(getInfo=lambda: result),
+            scenes=SimpleNamespace(limit=lambda _: count),
+        )
 
     reducer = SimpleNamespace(sum=lambda: SimpleNamespace(unweighted=lambda: "synthetic"))
     common = SimpleNamespace(reduceRegion=lambda **_: SimpleNamespace(getInfo=lambda: {"mask": 0}))
     monkeypatch.setattr(pipeline, "initialize", lambda *_a, **_k: None)
-    monkeypatch.setattr(pipeline, "_region", lambda *_: ("fixture", {"scope": "mocked circle"}))
+    geometry = {
+        "type": "Polygon",
+        "coordinates": [[[77.59, 12.97], [77.60, 12.97], [77.60, 12.98], [77.59, 12.97]]],
+    }
+    region = SimpleNamespace(getInfo=lambda: geometry)
+    monkeypatch.setattr(pipeline, "_region", lambda *_: (region, {"scope": "mocked circle"}))
     monkeypatch.setattr(pipeline, "annual_product", fake_annual)
-    monkeypatch.setattr(pipeline, "availability", lambda *_: SimpleNamespace(getInfo=lambda: {}))
+    monkeypatch.setattr(
+        pipeline, "availability", lambda *_a, **_k: SimpleNamespace(getInfo=lambda: {})
+    )
     monkeypatch.setattr(pipeline, "common_valid_image", lambda *_: common)
-    monkeypatch.setattr(pipeline, "sdk", lambda: SimpleNamespace(Reducer=reducer))
+    monkeypatch.setattr(
+        pipeline,
+        "sdk",
+        lambda: SimpleNamespace(
+            Reducer=reducer,
+            Geometry=SimpleNamespace(Rectangle=lambda *_a, **_k: region),
+            data=SimpleNamespace(setDeadline=lambda _: None, setMaxRetries=lambda _: None),
+        ),
+    )
     monkeypatch.setattr(pipeline, "export_image", lambda *_: object())
-    monkeypatch.setattr(pipeline, "start_drive_export", lambda *_: SimpleNamespace(id="stub"))
+    monkeypatch.setattr(
+        pipeline, "start_drive_export", lambda *_a, **_k: SimpleNamespace(id="stub")
+    )
 
     output = tmp_path / "result"
     pipeline.main(

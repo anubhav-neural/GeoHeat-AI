@@ -8,3 +8,9 @@
 6. Frame optimization outputs as budget-constrained modeled scenarios. Document costs, feasibility constraints, assumptions and uncertainty for each intervention.
 
 The Phase 1 configuration enforces native thermal support, LST target selection and the Landsat 8 reference. The registry and validation functions enforce date preflight, temporal alignment, projected population labels, and holdout rules. Future acquisition and evaluation pipelines must invoke those checks.
+
+Phase 2 implements the [acquisition workflow](DATA_ACQUISITION.md) and [quality checks](DATA_QUALITY.md).
+Use the [audit protocol](../research/DATA_AUDIT_PROTOCOL.md) to distinguish the committed
+circular-region results, newly acquired outputs and synthetic validation. Define rural
+references, spatial support and comparable acquisition timing before estimating surface
+urban heat island intensity.

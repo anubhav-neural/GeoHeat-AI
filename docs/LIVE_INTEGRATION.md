@@ -80,3 +80,8 @@ uncertainty was 2.6578 K. Primary coverage was approximately 96.24%. The automat
 mean was 0.0210 °C above the preliminary manual mean of 40.1258 °C. There is no acceptance
 threshold implied by this comparison. These are user-verified baseline values. Phase 2B
 tests use synthetic rasters and mocked service responses.
+
+The executed Colab copy previously checked in under the branch-name directory was
+superseded by the production notebook and the pilot summary above. Keep original
+execution records, rasters, task manifests, and per-file checksums in the controlled
+research workspace. Commit notebook source with cleared outputs.

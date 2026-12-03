@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from statistics import median
 from typing import Any
+from uuid import uuid4
 
 from geoheat.acquisition.boundaries import (
     PACKAGE,
@@ -25,9 +26,9 @@ from geoheat.acquisition.landsat_ee import (
     common_valid_image,
     export_image,
     split_exports,
-    start_drive_export,
 )
 from geoheat.acquisition.raster_export import region_extent
+from geoheat.acquisition.recovery import plan_export, save_json, submit
 from geoheat.acquisition.requests import read_earth_engine
 from geoheat.acquisition.supporting import availability
 from geoheat.config import load_settings
@@ -143,7 +144,6 @@ def main(argv: Sequence[str] | None = None) -> None:
             raise ScientificValidationError("Requested year is outside the study period")
         geometry = read_earth_engine(region.getInfo, "study region")
         extent = region_extent(geometry, grid)
-        rectangle = sdk().Geometry.Rectangle(extent.bounds, proj=grid.crs, geodesic=False)
         args.output_dir.mkdir(parents=True)
         _write(
             args.output_dir / "study-boundary.geojson",
@@ -238,6 +238,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         manifest = {
             **region_info,
             "dataset": LANDSAT8,
+            "project": args.project,
+            "drive_folder": args.drive_folder,
             "dataset_registry": {
                 name: entry.model_dump(mode="json") for name, entry in settings.datasets.items()
             },
@@ -275,8 +277,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             "exports": [],
         }
         manifest_path = args.output_dir / "manifest.json"
-        _write(manifest_path, manifest)
         if args.drive_folder:
+            run_token = uuid4().hex
             for product in products:
                 image = export_image(product, options, common, region)
                 layers = (
@@ -296,24 +298,12 @@ def main(argv: Sequence[str] | None = None) -> None:
                     }
                 )
                 for layer, (layer_image, bands) in layers.items():
-                    suffix = None if layer == "stack" else layer
-                    task = start_drive_export(
-                        layer_image, product.year, rectangle, grid, args.drive_folder, layer=suffix
-                    )
-                    file = f"geoheat_landsat8_{product.year}"
-                    if suffix:
-                        file += f"_{suffix}"
                     manifest["exports"].append(
-                        {
-                            "year": product.year,
-                            "layer": layer,
-                            "bands": bands,
-                            "filename": file + ".tif",
-                            "task_id": task.id,
-                            "status": "submitted",
-                        }
+                        plan_export(layer_image, run_token, product.year, layer, bands)
                     )
-                    _write(manifest_path, manifest)
+        _write(manifest_path, manifest)
+        if args.drive_folder:
+            submit(manifest_path, sdk())
     except (OSError, ValueError, KeyError, TypeError, GeoHeatError) as error:
         parser.exit(1, f"{error}\n")
 
@@ -327,9 +317,7 @@ def _csv(path: Path, rows: list[dict[str, Any]], *, empty_fields: list[str] | No
 
 
 def _write(path: Path, record: dict[str, Any]) -> None:
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(record, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    temporary.replace(path)
+    save_json(path, record)
 
 
 if __name__ == "__main__":

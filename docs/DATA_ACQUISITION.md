@@ -66,3 +66,6 @@ observation count, thermal uncertainty and quality masks. The notebook waits for
 completed single-file tasks, validates CRS, affine, dimensions, bands, dtype and NoData,
 and writes hashes and an interactive map. Tasks and GeoTIFFs still require live validation
 in an authorized runtime.
+
+For the resumable notebook, legacy pilot recovery, duplicate Drive folders and Phase 2B
+validation, see [live integration](LIVE_INTEGRATION.md).

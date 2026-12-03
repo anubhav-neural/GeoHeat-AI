@@ -12,6 +12,7 @@ from geoheat.acquisition.landsat_ee import (
     split_exports,
     start_drive_export,
 )
+from geoheat.acquisition.recovery import plan_export
 from geoheat.acquisition.supporting import availability
 from geoheat.config import Settings
 
@@ -37,7 +38,11 @@ def test_earth_engine_graph_and_export(
         export = export_image(products[0], options, common, region)
         assert "lst_k_common" in export.serialize()
         assert set(split_exports(export)) == {"lst", "count", "uncertainty", "quality"}
-        assert "lst_c" in split_exports(export)["lst"][0].serialize()
+        image, bands = split_exports(export)["lst"]
+        entry = plan_export(image, "test-run", 2020, "lst", bands)
+        restored = ee.Image(ee.deserializer.decode(entry["recipe"]))
+        assert "lst_c" in restored.serialize()
+        assert "lst_k_common" in restored.serialize()
         assert (
             "MODIS/061/MOD11A2"
             in availability(settings, region, 2020, include_modis=True).serialize()

@@ -52,10 +52,17 @@ def test_mock_runner_records_real_mode_metadata(
             data=SimpleNamespace(setDeadline=lambda _: None, setMaxRetries=lambda _: None),
         ),
     )
-    monkeypatch.setattr(pipeline, "export_image", lambda *_: object())
-    monkeypatch.setattr(
-        pipeline, "start_drive_export", lambda *_a, **_k: SimpleNamespace(id="stub")
-    )
+    image = SimpleNamespace(serialize=lambda: '{"test": true}')
+    monkeypatch.setattr(pipeline, "export_image", lambda *_: image)
+
+    def fake_submit(manifest: Path, client: object) -> None:
+        run = json.loads(manifest.read_text())
+        for index, entry in enumerate(run["exports"]):
+            assert entry["status"] == "PLANNED" and entry["request_id"]
+            entry.update(status="SUBMITTED", task_id=f"fake-{index}")
+        pipeline.save_json(manifest, run)
+
+    monkeypatch.setattr(pipeline, "submit", fake_submit)
 
     output = tmp_path / "result"
     pipeline.main(
@@ -76,7 +83,7 @@ def test_mock_runner_records_real_mode_metadata(
     assert len(manifest["annual_audits"]) == len(manifest["exports"]) == 11
     provenance = manifest["annual_audits"][0]["provenance"]
     assert provenance["sha256"] == hashlib.sha256((output / "2016.json").read_bytes()).hexdigest()
-    assert all(export["status"] == "submitted" for export in manifest["exports"])
+    assert all(export["status"] == "SUBMITTED" for export in manifest["exports"])
 
 
 def test_authentication_error_creates_no_output(

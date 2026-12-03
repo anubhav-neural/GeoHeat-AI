@@ -110,6 +110,15 @@ def validate_export(
         raise ScientificValidationError(f"Cannot read GeoTIFF {path}: {error}") from error
 
 
+def manifest_grid(run: dict[str, Any]) -> tuple[Grid, Extent]:
+    grid_meta = run["grid"]
+    resolution, _, origin_x, _, _, origin_y = grid_meta["transform"]
+    grid = Grid(grid_meta["crs"], resolution, origin_x, origin_y)
+    left, bottom, right, top = run["extent"]["bounds"]
+    extent = Extent(left, bottom, right, top, resolution)
+    return grid, extent
+
+
 def validate_downloads(manifest: Path, directory: Path) -> list[dict[str, object]]:
     """Validate and hash all expected, downloaded single-file exports."""
     import json
@@ -118,14 +127,12 @@ def validate_downloads(manifest: Path, directory: Path) -> list[dict[str, object
     from geoheat.provenance import DatasetProvenance
 
     run = json.loads(manifest.read_text(encoding="utf-8"))
-    grid_meta = run["grid"]
-    resolution, _, origin_x, _, _, origin_y = grid_meta["transform"]
-    grid = Grid(grid_meta["crs"], resolution, origin_x, origin_y)
-    left, bottom, right, top = run["extent"]["bounds"]
-    extent = Extent(left, bottom, right, top, resolution)
+    grid, extent = manifest_grid(run)
     if not run["exports"]:
         raise ScientificValidationError("This run has no export tasks")
     results = []
+    index = directory / "consolidation.json"
+    identities = json.loads(index.read_text(encoding="utf-8")) if index.exists() else None
     for item in run["exports"]:
         name = item["filename"]
         if Path(name).name != name:
@@ -136,10 +143,16 @@ def validate_downloads(manifest: Path, directory: Path) -> list[dict[str, object
             path,
             dataset_id=run["dataset"],
             dataset_version="Collection 2 Level 2",
-            data_kind="real",
+            data_kind=run.get("data_kind", "real"),
             source=f"Earth Engine task {item['task_id']}",
             recorded_at=datetime.now(UTC),
         )
+        if identities is not None:
+            identity = identities.get(item["task_id"], {})
+            if identity.get("filename") != name or identity.get("sha256") != provenance.sha256:
+                raise ScientificValidationError(
+                    f"Consolidated identity or SHA-256 mismatch: {name}"
+                )
         results.append(
             {
                 "filename": name,
@@ -150,7 +163,7 @@ def validate_downloads(manifest: Path, directory: Path) -> list[dict[str, object
     return results
 
 
-def interactive_map(path: Path) -> Any:
+def interactive_map(path: Path, *, tiles: str | None = None) -> Any:
     """Create a local-rendered Leaflet overlay without embedding Earth Engine credentials."""
     import folium
     from rasterio.transform import array_bounds
@@ -190,7 +203,7 @@ def interactive_map(path: Path) -> Any:
         "EPSG:3857", "EPSG:4326", *array_bounds(height, width, transform)
     )
     bounds = [[south, west], [north, east]]
-    result = folium.Map()
+    result = folium.Map(tiles=tiles)
     result.fit_bounds(bounds)
     folium.raster_layers.ImageOverlay(
         pixels,
